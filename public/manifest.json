@@ -1,0 +1,15 @@
+{
+ "manifest_version":3,
+ "name":"Chill Test",
+ "description":"Очередь тестов Moodle, заполнение по SyncShare и проверка результатов.",
+ "version":"0.5.0",
+ "minimum_chrome_version":"120",
+ "permissions":["sidePanel","storage","alarms"],
+ "action":{"default_title":"Открыть Chill Test"},
+ "background":{"service_worker":"worker.js"},
+ "side_panel":{"default_path":"index.html"},
+ "content_scripts":[{
+   "matches":["https://online.mospolytech.ru/grade/report/user/index.php*","https://online.mospolytech.ru/mod/quiz/view.php*","https://online.mospolytech.ru/mod/quiz/attempt.php*","https://online.mospolytech.ru/mod/quiz/summary.php*","https://online.mospolytech.ru/mod/quiz/review.php*"],
+   "js":["content.js"], "run_at":"document_idle"
+ }]
+}

@@ -1,0 +1,9 @@
+{
+  "name":"chill-test",
+  "private":true,
+  "version":"0.5.0",
+  "type":"module",
+  "scripts":{"build":"node node_modules/typescript/bin/tsc --noEmit && node build.mjs","test":"node --test tests/*.test.mjs"},
+  "dependencies":{"react":"19.1.0","react-dom":"19.1.0","lucide-react":"1.59.0"},
+  "devDependencies":{"@types/react":"19.1.13","@types/react-dom":"19.1.9","vite":"8.3.4","typescript":"5.8.3","jsdom":"16.7.0"}
+}
