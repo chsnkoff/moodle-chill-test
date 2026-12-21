@@ -7,7 +7,8 @@ import {JSDOM} from 'jsdom'
 import {drive,randomize,summary,review} from '../src/runner.ts'
 import {questions} from '../src/moodle.ts'
 import {inspect} from '../src/syncshare.ts'
-const base='https://online.mospolytech.ru/mod/quiz/'
+import {documents} from './har.mjs'
+const base='https://moodle.example.com/mod/quiz/'
 function queue(){
   const hooks={},store={},local={},opened=[]
   const event=k=>({addListener:fn=>hooks[k]=fn})
@@ -257,10 +258,11 @@ test('blank summary requires opt-in and only the exact confirmation button is cl
   assert.deepEqual(ops,['pause','submit','check'])
 })
 if(process.env.CHILL_FIXTURES)test('offline Moodle HAR through the queue, ten pages, summary, review and next quiz',async()=>{
-  const entries=JSON.parse(readFileSync(join(process.env.CHILL_FIXTURES,'online.mospolytech.ru-testPage_full.har'),'utf8')).log.entries.filter(e=>e._resourceType==='document'&&e.request.method==='GET')
+  const entries=documents('testPage_full').filter(e=>e.request.method==='GET')
+  const base=new URL('.',entries[0].request.url).href
   const first=new URL(entries[0].request.url).searchParams.get('id')
   const {control,visit,store,opened}=queue()
-  await control('start',{...start,items:[{id:first,title:'HAR'},start.items[1]]})
+  await control('start',{...start,base,items:[{id:first,title:'HAR'},start.items[1]]})
   let count=0
   for(const e of entries){
     const url=new URL(e.request.url)
