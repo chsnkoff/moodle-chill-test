@@ -50,15 +50,13 @@ test('truefalse labels and late manual choice',async()=>{
   assert.equal(apply(),false)
   assert.equal(q.controls[1].checked,false)
 })
-test('short answer dispatches input and change, refuses ties',async()=>{
-  const {doc,q,menu,answer,root}=setup('shortanswer','<input type="text">')
+test('short answer dispatches input and change for the first tied recommendation',async()=>{
+  const {doc,q,menu,answer}=setup('shortanswer','<input type="text">')
   menu([['cat',99],['dog',99]])(answer)
-  assert.equal((await inspect(doc,q)).apply,undefined)
-  root.querySelector('li ul li').remove()
   const events=[]
   for(const name of ['input','change'])q.controls[0].addEventListener(name,()=>events.push(name))
   assert.equal((await inspect(doc,q)).apply(),true)
-  assert.equal(q.controls[0].value,'dog')
+  assert.equal(q.controls[0].value,'cat')
   assert.deepEqual(events,['input','change'])
 })
 test('short answer keeps the first spelling when all top scores differ only in case',async()=>{
@@ -70,14 +68,16 @@ test('short answer keeps the first spelling when all top scores differ only in c
     assert.equal(doc.querySelector('input').value,first)
   }
 })
-test('a different third top answer still blocks filling, as do tied choice labels',async()=>{
-  for(const [type,html,values] of [
-    ['shortanswer','<input type="text">',['tree','Tree','trees']],
-    ['multichoice',choices(['tree','other']),['tree','Tree']]
+test('ties follow SyncShare order rather than Moodle option order',async()=>{
+  for(const [type,html] of [
+    ['multichoice',choices(['A','B','C'])],
+    ['gapselect','<select><option>...</option><option>A</option><option>B</option><option>C</option></select>']
   ]){
     const {doc,q,menu,answer}=setup(type,html)
-    menu(values.map(v=>[v,99]))(answer)
-    assert.equal((await inspect(doc,q)).apply,undefined)
+    menu([['A',75],['C',99],['B',99]])(answer)
+    assert.equal((await inspect(doc,q)).apply(),true)
+    if(type==='multichoice')assert.deepEqual(q.controls.map(c=>c.checked),[false,false,true])
+    else assert.equal(q.controls[0].value,'C')
   }
 })
 test('reject invalid numbers, extra unit controls and unsupported Cloze widgets',async()=>{

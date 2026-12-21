@@ -19,11 +19,11 @@ export function menus(root:ShadowRoot){
   }
   return found
 }
-export function winner(menu:Element,shortAnswer=false):Hint|null{
+export function winner(menu:Element):Hint|null{
   const header=children(menu,'li').find(li=>children(li,'span').some(s=>/^(рекомендации|recommendations)$/.test(norm(s.textContent))))
   const list=header&&children(header,'ul')[0]
   if(!list)return null
-  const hints:Hint[]=[]
+  let best:Hint|null=null
   for(const item of children(list,'li')){
     const text=children(item,'span')[0]?.textContent?.trim()
     const badge=children(item,'div')[0]?.querySelector('span')
@@ -31,15 +31,8 @@ export function winner(menu:Element,shortAnswer=false):Hint|null{
     if(!text||!match||/^(нет данных|нет ответов|нет рекомендаций|no data)$/i.test(text))return null
     const score=Number(match[1].replace(',','.'))
     if(score>100)return null
-    hints.push({text,score})
-  }
-  hints.sort((a,b)=>b.score-a.score)
-  const best=hints[0]
-  if(!best)return null
-  // Stable sort keeps SyncShare's original spelling for case-only ties.
-  for(const hint of hints.slice(1)){
-    if(hint.score!==best.score)break
-    if(!shortAnswer||hint.text.toLowerCase()!==best.text.toLowerCase())return null
+    // Keep the first recommendation in menu order on equal scores.
+    if(!best||score>best.score)best={text,score}
   }
   return best
 }
@@ -226,7 +219,7 @@ export async function inspect(doc:Document,q:Question){
 function prepared(q:Question,linked:Element[],trace:Trace){
   const doc=q.controls[0].ownerDocument
   function read(){
-    const hints=linked.map(menu=>winner(menu,q.type==='shortanswer'))
+    const hints=linked.map(winner)
     if(!hints.every((h):h is Hint=>!!h))return null
     return resolve(q,hints)
   }
