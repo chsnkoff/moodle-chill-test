@@ -181,7 +181,7 @@ function empty(q:Question){
   return (q.controls as Field[]).every(c=>{
     if(!c.isConnected||c.matches(':disabled,[readonly]'))return false
     if(c.localName==='select')return (c as HTMLSelectElement).selectedIndex===0
-    return c.type==='text'||c.type==='number'?c.value==='':!(c as HTMLInputElement).checked
+    return c.type==='text'||c.type==='number'?c.value.trim()==='':!(c as HTMLInputElement).checked
   })
 }
 
@@ -196,9 +196,16 @@ export async function inspect(doc:Document,q:Question){
   }
   if(!q.supported)return failed('unsupported','Тип вопроса не поддерживается.')
   if(!all.length)return failed('missing','Меню SyncShare не найдено. Дождись загрузки и повтори проверку.')
-  if(!targets.every((icon):icon is Element=>!!icon))return failed('icon','Не найден однозначный значок для каждого поля.')
   const single=doc.querySelectorAll('.que').length===1
-  if(all.length<targets.length||single&&all.length!==targets.length)return failed('count','Число меню не совпадает с числом полей. Дождись загрузки и повтори проверку.')
+  // A short answer has no choice label to match. With exactly one field and
+  // one recommendation menu, its decorative SVG is not needed for binding.
+  if(q.type==='shortanswer'&&single&&targets.length===1&&all.length===1&&
+    (root?.querySelectorAll('ul.syncshare-cm').length??0)<=1){
+    trace.links.push(1)
+    return prepared(q,all,trace)
+  }
+  if(!targets.every((icon):icon is Element=>!!icon))return failed('icon','Не найден однозначный значок для каждого поля.')
+  if(all.length<targets.length||single&&all.length!==targets.length&&q.type!=='shortanswer')return failed('count','Число меню не совпадает с числом полей. Дождись загрузки и повтори проверку.')
   const direct=single&&all.length===1&&(root?.querySelectorAll('ul.syncshare-cm').length??0)<=1
   const linked:Element[]=[]
   for(const icon of targets){

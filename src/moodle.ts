@@ -24,6 +24,12 @@ export function grades(doc: Document) {
 }
 
 export function inspectQuestion(el: Element) {
+  if(el.classList.contains('shortanswer')){
+    const controls=[...el.querySelectorAll<HTMLInputElement>('input[type=text],input:not([type])')]
+      .filter(c=>c.closest('.que')===el&&!c.closest('.feedback,.outcome,.info')&&
+        (c.closest('.ablock,.answer,.formulation')||c.name.endsWith('_answer')))
+    return {type:'shortanswer',label:'Короткий ответ',controls,supported:controls.length===1}
+  }
   for(const [type,label] of [['numerical','Числовой ответ'],['gapselect','Пропуски со списками'],['multianswer','Вложенные ответы'],['gapfill','Заполнение пропусков']]){
     if(!el.classList.contains(type))continue
     const controls=[...el.querySelectorAll<HTMLElement>('input,select,textarea')]
@@ -36,7 +42,6 @@ export function inspectQuestion(el: Element) {
   const selectors = [
     ['ddmatch','Перетаскивание','select'],
     ['match','Сопоставление','select'],
-    ['shortanswer','Короткий ответ','input[type=text]'],
     ['truefalse','Верно / неверно','input[type=radio]'],
     ['multichoice','Несколько вариантов','input[type=checkbox]'],
     ['multichoice','Один вариант','input[type=radio]']

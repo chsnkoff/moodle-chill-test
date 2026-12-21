@@ -78,10 +78,10 @@ async function navigate(doc:Document,b:HTMLElement,ask:Ask,finish:boolean){
   }
   if(doc.querySelector('.modal.show,[role=dialog]:not([aria-hidden=true])'))await ask('pause','Проверь окно подтверждения Moodle и продолжи вручную.')
 }
-async function fallback(q:Question,label:string,mode:Mode,ask:Ask){
-  if(mode==='skip')return ask('progress',label+' · пропуск',label+' · пропущен')
+async function fallback(q:Question,label:string,mode:Mode,ask:Ask,reason:string){
+  if(mode==='skip')return ask('progress',label+' · пропуск',label+' · пропущен. '+reason)
   if(mode==='random'&&await ask('check')&&randomize(q))return ask('progress',label+' · случайный выбор',label+' · случайный ответ')
-  await ask('pause',label+' · ответь вручную и нажми «Продолжить».')
+  await ask('pause',label+' · '+reason+' Ответь вручную и нажми «Продолжить».')
   return false
 }
 async function answer(doc:Document,url:URL,grant:Grant,ask:Ask){
@@ -98,11 +98,14 @@ async function answer(doc:Document,url:URL,grant:Grant,ask:Ask){
     const fields=q.controls as Control[]
     const answered=()=>fields.length>0&&(fields.every(c=>c.type==='radio'||c.type==='checkbox')?fields.some(filled):fields.every(filled))
     if(answered())continue
+    let reason=q.supported?'Часть полей уже заполнена.':'Не удалось определить поля ответа.'
     if(q.supported&&!fields.some(filled)){
       let data=await inspect(doc,q)
       // SyncShare loads for the whole page. Share the initial wait across questions.
       waitUntil ||= Date.now()+7200
-      while(Date.now()<waitUntil && (['missing','icon','count'].includes(data.preview.trace.status)||
+      const deadline=q.type==='shortanswer'?Date.now()+7200:waitUntil
+      while(Date.now()<deadline && (['missing','icon','count'].includes(data.preview.trace.status)||
+        q.type==='shortanswer'&&['binding','ambiguous'].includes(data.preview.trace.status)||
         data.preview.trace.status==='ambiguous'&&!data.preview.trace.probes?.length)){
         await delay(300)
         if(!await ask('check'))return
@@ -115,8 +118,9 @@ async function answer(doc:Document,url:URL,grant:Grant,ask:Ask){
         if(!data.apply())return ask('pause',label+' · проверь введённый ответ.')
         continue
       }
+      reason=data.preview.message
     }
-    if(!await fallback(q,label,grant.mode,ask))return
+    if(!await fallback(q,label,grant.mode,ask,reason))return
   }
   await delay(450)
   if(go.isConnected&&await ask('next','Сохраняю страницу ответов'))go.click()

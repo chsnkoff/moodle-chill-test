@@ -126,6 +126,32 @@ function clickMenus(doc){
     return popup
   }
 }
+test('short answer waits for a unique recommendation without depending on icon markup',async()=>{
+  const a=attempt('<div class="que shortanswer"><div class="formulation"><span class="answer"><input name="q1:1_answer" value="  "></span></div></div>')
+  const field=a.doc.querySelector('.answer input')
+  const layer=a.doc.body.attachShadow({mode:'open'})
+  const events=[]
+  for(const name of ['input','change'])field.addEventListener(name,()=>events.push(name))
+  const work=a.run('stop')
+  setTimeout(()=>{
+    layer.innerHTML='<ul class="syncshare-cm" hidden><li><span>Рекомендации</span><ul><li><span>Новый ответ</span><div><span>99%</span></div></li></ul></li></ul>'
+  },100)
+  await work
+  assert.equal(field.value,'Новый ответ')
+  assert.deepEqual(events,['input','change'])
+  assert.equal(a.clicks(),1)
+})
+test('short answer with two menus must bind the field to its own icon',async()=>{
+  const a=attempt('<div class="que shortanswer"><div class="ablock"><span><input type="text"></span></div></div><div id="other"></div>')
+  const q=questions(a.doc)[0]
+  const bind=clickMenus(a.doc)
+  bind(a.doc.querySelector('#other'),'wrong')
+  bind(q.controls[0].parentElement,'correct')
+  const result=await inspect(a.doc,q)
+  assert.deepEqual(result.preview.trace.links,[2])
+  assert.equal(result.apply(),true)
+  assert.equal(q.controls[0].value,'correct')
+})
 test('queue binds shuffled click menus across questions, including mixed Cloze fields',async()=>{
   const select='<select><option>...</option><option value="1">A</option><option value="2">B</option></select>'
   const a=attempt('<div class="que multichoice"><div class="ablock">'+
@@ -155,6 +181,16 @@ test('a lone menu on a multi-question page cannot supply the wrong answer',async
   assert.equal((await inspect(a.doc,first)).apply,undefined)
   assert.equal((await inspect(a.doc,second)).apply(),true)
   assert.equal(first.controls[0].value,'')
+})
+if(process.env.CHILL_FIXTURES)test('fill the short answer on the captured Moodle page',async()=>{
+  const doc=new JSDOM(readFileSync(join(process.env.CHILL_FIXTURES,'field-answ.html'),'utf8')).window.document
+  const q=questions(doc)[0]
+  const field=q.controls[0]
+  clickMenus(doc)(field.parentElement,'Пример ответа')
+  const result=await inspect(doc,q)
+  assert.equal(result.apply?.(),true)
+  assert.equal(new doc.defaultView.FormData(field.form).get(field.name),'Пример ответа')
+  doc.defaultView.close()
 })
 if(process.env.CHILL_FIXTURES)test('click mapping on captured Moodle checkbox and match layouts',async()=>{
   const read=file=>readFileSync(join(process.env.CHILL_FIXTURES,file),'utf8')
