@@ -23,7 +23,7 @@ export function winner(menu:Element):Hint|null{
   const header=children(menu,'li').find(li=>children(li,'span').some(s=>/^(рекомендации|recommendations)$/.test(norm(s.textContent))))
   const list=header&&children(header,'ul')[0]
   if(!list)return null
-  const hints:Hint[]=[]
+  let best:Hint|null=null
   for(const item of children(list,'li')){
     const text=children(item,'span')[0]?.textContent?.trim()
     const badge=children(item,'div')[0]?.querySelector('span')
@@ -31,11 +31,10 @@ export function winner(menu:Element):Hint|null{
     if(!text||!match||/^(нет данных|нет ответов|нет рекомендаций|no data)$/i.test(text))return null
     const score=Number(match[1].replace(',','.'))
     if(score>100)return null
-    hints.push({text,score})
+    // Keep the first recommendation in menu order on equal scores.
+    if(!best||score>best.score)best={text,score}
   }
-  hints.sort((a,b)=>b.score-a.score)
-  if(!hints.length||hints[0].score===hints[1]?.score)return null
-  return hints[0]
+  return best
 }
 function choiceLabel(field:Field){
   const row=field.parentElement
@@ -75,10 +74,21 @@ export function resolve(q:Question,hints:Hint[]):Change[]|null{
       if(b===null)return null
       changes.push({field,value:b?'1':'0',score,description:'Вариант '+(i+1)+' · '+(b?'Отметить':'Не отмечать')})
     }else if(field.localName==='select'){
-      const options=[...(field as HTMLSelectElement).options].filter(o=>o.index>0&&!o.disabled&&norm(o.text)===norm(text))
-      if(options.length!==1)return null
+      const all=[...(field as HTMLSelectElement).options]
+      const options=all.filter(o=>o.index>0&&o.value!==''&&!o.matches(':disabled')&&norm(o.text)===norm(text))
+      if(options.length!==1||all.filter(o=>o.value===options[0].value).length!==1)return null
       changes.push({field,value:options[0].value,score,description:'Строка '+(i+1)+' · '+options[0].text})
-    }else if(field.type==='text' && text.trim() && !/[\r\n]/.test(text)){
+    }else if(['text','number'].includes(field.type) && text.trim() && !/[\r\n]/.test(text)){
+      if(field.type==='number'||q.type==='numerical'){
+        if(!/^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(text))return null
+        if(field.type==='number'){
+          const test=field.cloneNode() as HTMLInputElement
+          test.value=text.replace(',','.')
+          if(!test.value||!test.validity.valid)return null
+          changes.push({field,value:test.value,score,description:text})
+          continue
+        }
+      }
       const max=(field as HTMLInputElement).maxLength
       if(max>=0 && text.length>max)return null
       changes.push({field,value:text,score,description:text})
@@ -95,8 +105,8 @@ function icons(q:Question){
     if(!host)return null
     const icons:Element[]=[]
     for(const node of [host,...host.querySelectorAll('p,span,div')]){
-      const icon=shadow(node)?.querySelector('span > svg')
-      if(icon)icons.push(icon)
+      const root=shadow(node)
+      if(root)icons.push(...root.querySelectorAll('span > svg'))
     }
     return icons.length===1?icons[0]:null
   })
@@ -124,6 +134,25 @@ function opened(all:Element[]){
   })
 }
 async function probe(icon:Element,all:Element[],log:string[]){
+  // SyncShare 2.24 opens the outer list synchronously on click. Its
+  // recommendations submenu can stay hidden until the header is hovered.
+  const root=icon.ownerDocument.body
+  const popups=shadow(root)?.querySelectorAll<HTMLElement>('ul.syncshare-cm')
+  if(popups?.length){
+    const visible=()=>[...popups].filter(m=>!m.hidden)
+    if(visible().length||!icon.parentElement?.matches('span.icon')||icon.parentElement.parentElement)return null
+    const view=icon.ownerDocument.defaultView!
+    // Keep the click inside the widget so Moodle labels cannot toggle fields.
+    icon.dispatchEvent(new view.MouseEvent('click',{bubbles:true,cancelable:true,composed:false}))
+    const shown=visible()
+    if(shown.length)view.dispatchEvent(new view.Event('scroll'))
+    if(shown.length!==1||visible().length||!all.includes(shown[0])){
+      log.push('click:unbound')
+      return null
+    }
+    log.push('click:ok')
+    return shown[0]
+  }
   const visible=()=>opened(all)
   async function until(predicate:()=>boolean){
     for(let i=0;i<24;i++){
@@ -151,7 +180,7 @@ function empty(q:Question){
   return (q.controls as Field[]).every(c=>{
     if(!c.isConnected||c.matches(':disabled,[readonly]'))return false
     if(c.localName==='select')return (c as HTMLSelectElement).selectedIndex===0
-    return c.type==='text'?c.value==='':!(c as HTMLInputElement).checked
+    return c.type==='text'||c.type==='number'?c.value.trim()==='':!(c as HTMLInputElement).checked
   })
 }
 
@@ -166,11 +195,20 @@ export async function inspect(doc:Document,q:Question){
   }
   if(!q.supported)return failed('unsupported','Тип вопроса не поддерживается.')
   if(!all.length)return failed('missing','Меню SyncShare не найдено. Дождись загрузки и повтори проверку.')
+  const single=doc.querySelectorAll('.que').length===1
+  // A short answer has no choice label to match. With exactly one field and
+  // one recommendation menu, its decorative SVG is not needed for binding.
+  if(q.type==='shortanswer'&&single&&targets.length===1&&all.length===1&&
+    (root?.querySelectorAll('ul.syncshare-cm').length??0)<=1){
+    trace.links.push(1)
+    return prepared(q,all,trace)
+  }
   if(!targets.every((icon):icon is Element=>!!icon))return failed('icon','Не найден однозначный значок для каждого поля.')
-  if(all.length!==targets.length)return failed('count','Число меню не совпадает с числом полей. Дождись загрузки и повтори проверку.')
+  if(all.length<targets.length||single&&all.length!==targets.length&&q.type!=='shortanswer')return failed('count','Число меню не совпадает с числом полей. Дождись загрузки и повтори проверку.')
+  const direct=single&&all.length===1&&(root?.querySelectorAll('ul.syncshare-cm').length??0)<=1
   const linked:Element[]=[]
   for(const icon of targets){
-    const menu=all.length===1?all[0]:await probe(icon,all,trace.probes!)
+    const menu=direct?all[0]:await probe(icon,all,trace.probes!)
     trace.links.push(menu?all.indexOf(menu)+1:0)
     if(!menu||linked.includes(menu))return failed('binding','Не удалось однозначно связать поле №'+trace.links.length+' с меню. Можно сопоставить значки вручную.')
     linked.push(menu)
@@ -225,7 +263,7 @@ export function guide(doc:Document,q:Question,previous:Trace,finish:(r:ReturnTyp
   let active=-1, candidate=-1, since=0, idle=false, done=false
   function progress(){
     const count=mapping.filter(Boolean).length
-    preview.message='Распознано '+count+' из '+mapping.length+'. Наведи курсор на значок у поля №'+(mapping.indexOf(0)+1)+' до появления отметки. Уведи курсор и дождись закрытия меню.'
+    preview.message='Распознано '+count+' из '+mapping.length+'. Открой меню у поля №'+(mapping.indexOf(0)+1)+' и удерживай курсор на значке до появления отметки. Затем закрой меню.'
     preview.rows=mapping.map((id,i)=>(id?'✓ ':'○ ')+'Поле '+(i+1))
   }
   function stop(){

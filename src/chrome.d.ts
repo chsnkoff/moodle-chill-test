@@ -5,6 +5,7 @@ interface ChromeEvent<F> {
 declare var chrome:{
   dom?:{openOrClosedShadowRoot(el:Element):ShadowRoot|null}
   runtime:{
+    getManifest():{version:string}
     onMessage:ChromeEvent<(msg:unknown,sender:{id?:string},reply:(data:unknown)=>void)=>void>,id:string
     sendMessage<T=string>(msg:unknown):Promise<T>
   }

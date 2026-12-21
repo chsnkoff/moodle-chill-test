@@ -50,16 +50,52 @@ test('truefalse labels and late manual choice',async()=>{
   assert.equal(apply(),false)
   assert.equal(q.controls[1].checked,false)
 })
-test('short answer dispatches input and change, refuses ties',async()=>{
-  const {doc,q,menu,answer,root}=setup('shortanswer','<input type="text">')
+test('short answer dispatches input and change for the first tied recommendation',async()=>{
+  const {doc,q,menu,answer}=setup('shortanswer','<input type="text">')
   menu([['cat',99],['dog',99]])(answer)
-  assert.equal((await inspect(doc,q)).apply,undefined)
-  root.querySelector('li ul li').remove()
   const events=[]
   for(const name of ['input','change'])q.controls[0].addEventListener(name,()=>events.push(name))
   assert.equal((await inspect(doc,q)).apply(),true)
-  assert.equal(q.controls[0].value,'dog')
+  assert.equal(q.controls[0].value,'cat')
   assert.deepEqual(events,['input','change'])
+})
+test('short answer keeps the first spelling when all top scores differ only in case',async()=>{
+  for(const first of ['tree','Tree']){
+    const {doc,q,menu,answer}=setup('shortanswer','<input type="text">')
+    menu([['other',90],[first,99],['TREE',99],['tree',99]])(answer)
+    const result=await inspect(doc,q)
+    assert.equal(result.apply?.(),true)
+    assert.equal(doc.querySelector('input').value,first)
+  }
+})
+test('ties follow SyncShare order rather than Moodle option order',async()=>{
+  for(const [type,html] of [
+    ['multichoice',choices(['A','B','C'])],
+    ['gapselect','<select><option>...</option><option>A</option><option>B</option><option>C</option></select>']
+  ]){
+    const {doc,q,menu,answer}=setup(type,html)
+    menu([['A',75],['C',99],['B',99]])(answer)
+    assert.equal((await inspect(doc,q)).apply(),true)
+    if(type==='multichoice')assert.deepEqual(q.controls.map(c=>c.checked),[false,false,true])
+    else assert.equal(q.controls[0].value,'C')
+  }
+})
+test('reject invalid numbers, extra unit controls and unsupported Cloze widgets',async()=>{
+  const {doc,q,menu,answer}=setup('numerical','<input type="number" min="0" max="10">')
+  menu([['12',99]])(answer)
+  assert.equal((await inspect(doc,q)).apply,undefined)
+  assert.equal(q.controls[0].value,'')
+  answer.append(doc.createElement('select'))
+  assert.equal(questions(doc)[0].supported,false)
+  assert.equal(setup('multianswer','<input type="text"><textarea></textarea>').q.supported,false)
+})
+test('one ambiguous dropdown prevents filling the other Cloze fields',async()=>{
+  const {doc,q,menu}=setup('multianswer','<span><input type="text"></span><span><select><option>...</option><option>A</option><option>A</option></select></span>')
+  menu([['cat',95]])(q.controls[0].parentElement)
+  menu([['A',99]])(q.controls[1].parentElement)
+  assert.equal((await inspect(doc,q)).apply,undefined)
+  assert.equal(doc.querySelector('input').value,'')
+  assert.equal(doc.querySelector('select').selectedIndex,0)
 })
 test('reversed checkbox menus are paired using the icons, false stays unchecked',async()=>{
   const {doc,q,menu}=setup('multichoice','<div><input type="checkbox"></div>'.repeat(2))
