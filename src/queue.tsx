@@ -4,7 +4,7 @@ import type {Quiz} from './moodle.ts'
 
 export const modes={stop:'Остановиться',skip:'Пропустить',random:'Случайно'}
 type Item=Pick<Quiz,'id'|'title'>
-type Result=Item&{status:string,detail:string,events:string[],at:number}
+type Result=Item&{base?:string,status:string,detail:string,events:string[],at:number}
 type Job={id:string,index:number,items:Item[],message:string,state:'running'|'paused'|'done'|'stopped',
   tab:number|null,mode:Mode,auto:boolean,results:Result[],events:string[]}
 export async function control(op:string,data:object={}){
@@ -15,6 +15,7 @@ export async function control(op:string,data:object={}){
 function Results({rows}:{rows:Result[]}){
   return <div className="results">{rows.map((r,i)=><div className="hint" key={i}>
     <b>{r.status==='done'?'Завершён':r.status==='skipped'?'Пропущен':'Недоступен'}</b> · {r.title}
+    {r.base&&<em>{new URL('../../',r.base).href}</em>}
     <em>{new Date(r.at).toLocaleString('ru-RU')} · {r.detail}</em>
     {r.events?.map(e=><em key={e}>{e}</em>)}
   </div>)}</div>

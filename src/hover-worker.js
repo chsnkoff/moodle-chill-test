@@ -5,7 +5,7 @@ function allowed(sender){
   if(sender.id!==chrome.runtime.id || sender.frameId!==0 || !sender.documentId ||
      !Number.isInteger(sender.tab?.id) || !sender.url)return false
   const url=new URL(sender.url)
-  return url.origin==='https://online.mospolytech.ru' && url.pathname==='/mod/quiz/attempt.php'
+  return url.protocol==='https:' && url.pathname.endsWith('/mod/quiz/attempt.php')
 }
 async function close(s){
   if(!s || session!==s)return

@@ -1,5 +1,11 @@
 chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:true})
-const base='https://online.mospolytech.ru/mod/quiz/'
+function validBase(value){
+  try{
+    const url=new URL(value)
+    return url.protocol==='https:' && url.pathname.endsWith('/mod/quiz/') &&
+      value===url.origin+url.pathname
+  }catch{return false}
+}
 const alarm='chill-navigation'
 const get=async()=> (await chrome.storage.session.get('job')).job
 // Serialize tab events and panel commands. No long-running page work in this lock.
@@ -35,11 +41,11 @@ async function open(j){
   j.message='Проверяю доступность теста'
   if(j.tab==null)j.tab=(await chrome.tabs.create({url:'about:blank',active:true})).id
   await save(j)
-  try{await chrome.tabs.update(j.tab,{url:base+'view.php?id='+j.items[j.index].id,active:true})}
+  try{await chrome.tabs.update(j.tab,{url:j.base+'view.php?id='+j.items[j.index].id,active:true})}
   catch{await pause(j,'Не удалось открыть тест. Проверь рабочую вкладку.')}
 }
 async function next(j,status,detail){
-  const record={...j.items[j.index],status,detail,events:j.events,at:Date.now()}
+  const record={...j.items[j.index],base:j.base,status,detail,events:j.events,at:Date.now()}
   j.results.push(record)
   j.index++
   j.lease=null
@@ -55,10 +61,11 @@ async function next(j,status,detail){
 async function control(m,j){
   if(m.op==='start'){
     if(j&&['paused','running'].includes(j.state))return 'Очередь уже запущена.'
+    if(!validBase(m.base))return 'Обнови страницу оценок Moodle.'
     if(!Array.isArray(m.items)||!m.items.length||m.items.some(i=>!/^\d+$/.test(i.id))||
        new Set(m.items.map(i=>i.id)).size!==m.items.length)return 'Проверь выбор тестов.'
     if(!['stop','skip','random'].includes(m.mode))return 'Выбери режим.'
-    await open({id:crypto.randomUUID(),index:0,tab:null,items:m.items,mode:m.mode,auto:m.auto===true,results:[]})
+    await open({id:crypto.randomUUID(),index:0,base:m.base,tab:null,items:m.items,mode:m.mode,auto:m.auto===true,results:[]})
     return
   }
   if(!j||m.id!==j.id)return 'Обнови панель.'
@@ -100,7 +107,7 @@ async function route(m,s){
   }
   if(!j||j.state!=='running'||s.tab?.id!==j.tab||s.frameId!==0||!s.documentId)return false
   const url=new URL(s.url)
-  if(!url.href.startsWith(base))return false
+  if(!j.base||new URL('.',url).href!==j.base||!/\/(view|attempt|summary|review)\.php$/.test(url.pathname))return false
   const page=url.pathname.split('/').pop().split('.')[0]
   const cmid=url.searchParams.get(page==='view'?'id':'cmid')
   const attempt=url.searchParams.get('attempt')

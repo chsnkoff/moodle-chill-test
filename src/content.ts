@@ -1,10 +1,10 @@
-import {grades,questions,origin,type Quiz} from './moodle.ts'
+import {grades,questions,quizBase,type Quiz} from './moodle.ts'
 import {recorder,type Report} from './diagnostics.ts'
 import {inspect,guide,type Preview} from './syncshare.ts'
 import {startRunner} from './runner.ts'
 startRunner()
 export type Page =
-  | {kind:'grades',course:string,items:Quiz[]}
+  | {kind:'grades',base:string,course:string,items:Quiz[]}
   | {kind:'attempt',items:{label:string,count:number,supported:boolean}[],report?:Report,preview?:Preview,ticket?:string}
   | {kind:'other'}
 let session:ReturnType<typeof recorder>|undefined
@@ -13,11 +13,12 @@ let ticket:string|undefined
 let checking=false
 let guided:ReturnType<typeof guide>
 function handle(command:string):Page {
-  if(location.origin!==origin)return {kind:'other'}
-  if(location.pathname==='/grade/report/user/index.php'){
-    return {kind:'grades',course:new URL(location.href).searchParams.get('id')||'',items:grades(document)}
+  const base=quizBase(new URL(location.href))
+  if(!base)return {kind:'other'}
+  if(location.pathname.endsWith('/grade/report/user/index.php')){
+    return {kind:'grades',base,course:new URL(location.href).searchParams.get('id')||'',items:grades(document)}
   }
-  if(location.pathname==='/mod/quiz/attempt.php'){
+  if(location.pathname.endsWith('/mod/quiz/attempt.php')){
     const list=questions(document)
     if(command==='record' && list.length){
       session?.stop()
@@ -31,7 +32,7 @@ function handle(command:string):Page {
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   if(sender.id!==chrome.runtime.id || typeof msg!=='string')return
   if(['scan','record','stop'].includes(msg)){reply(handle(msg));return}
-  if(location.origin!==origin||location.pathname!=='/mod/quiz/attempt.php')return
+  if(!location.pathname.endsWith('/mod/quiz/attempt.php'))return
   const list=questions(document)
   if(msg==='guide'&&!checking&&list.length===1&&result?.preview.trace.status==='binding'){
     const started=guide(document,list[0],result.preview.trace,data=>{

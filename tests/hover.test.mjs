@@ -23,13 +23,13 @@ function worker(){
   runInNewContext(read('dist-hover/hover-worker.js'),{chrome,importScripts(){},URL,setTimeout,clearTimeout})
   function send(op,sender={},coords={}){
     return new Promise(resolve=>hooks.message({channel:'chill-hover',op,...coords},
-      {id:'local',tab:{id:9},documentId:'a',frameId:0,url:'https://online.mospolytech.ru/mod/quiz/attempt.php',...sender},resolve))
+      {id:'local',tab:{id:9},documentId:'a',frameId:0,url:'https://school.example/moodle/mod/quiz/attempt.php',...sender},resolve))
   }
   return {hooks,send,calls,chrome}
 }
 test('hover worker accepts only active quiz tab, initiating document and numeric coordinates',async()=>{
   const {hooks,calls,send}=worker()
-  assert.equal(await send('begin',{url:'https://example.org/mod/quiz/attempt.php'}),'denied')
+  assert.equal(await send('begin',{url:'https://example.org/mod/quiz/view.php'}),'denied')
   assert.equal(await send('begin',{tab:{id:8}}),'inactive')
   assert.equal(await send('begin',{frameId:2}),'denied')
   assert.equal(await send('begin'),'ok')
