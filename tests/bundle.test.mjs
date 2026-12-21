@@ -14,6 +14,8 @@ async function until(check){
 test('built panel and content script communicate through a simulated Chrome API',async()=>{
   const html=read('index.html')
   const manifest=JSON.parse(read('manifest.json'))
+  assert.deepEqual(manifest.permissions,['sidePanel','storage','alarms'])
+  assert.equal(manifest.background.service_worker,'worker.js')
   const {window}=new JSDOM(html,{runScripts:'outside-only',pretendToBeVisual:true})
   const site=new JSDOM('<table><tr><th><a class="gradeitemheader" href="../../../mod/quiz/grade.php?id=2">Example</a></th><td class="column-grade">-</td></tr></table>',{url:'https://school.example/moodle/grade/report/user/index.php?id=1',runScripts:'outside-only'})
   let listener,activate

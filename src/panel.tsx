@@ -84,7 +84,6 @@ function Grades({page}:{page:Extract<Page,{kind:'grades'}>}){
 }
 
 function App(){
-  const hoverBuild=chrome.runtime.getManifest?.().permissions?.includes('debugger')
   const [page,show]=useState<Page>({kind:'other'})
   const [error,warn]=useState('')
   const [busy,lock]=useState(false)
@@ -125,7 +124,7 @@ function App(){
     return ()=>clearTimeout(timer)
   },[page,busy])
   return <>
-    <header><span className="brand"><Snowflake size={22}/>Chill Test</span><strong>0.5 · {hoverBuild?'Hover':'Тесты'}</strong><button disabled={busy} title="Обновить" aria-label="Обновить" onClick={()=>void send()}><RefreshCw size={17}/></button></header>
+    <header><span className="brand"><Snowflake size={22}/>Chill Test</span><strong>0.5 · Тесты</strong><button disabled={busy} title="Обновить" aria-label="Обновить" onClick={()=>void send()}><RefreshCw size={17}/></button></header>
     <main><Queue>
     {error&&<p role="alert">{error}</p>}
     {page.kind==='grades' && <Grades page={page} key={page.base+':'+page.course+':'+page.items.map(q=>q.id).join(',')}/>}
@@ -143,10 +142,6 @@ function App(){
         {page.items.length===1&&page.items[0].supported?
           <button className="main" disabled={busy} onClick={()=>void send('preview')}><Search size={16}/>{busy?'Проверка…':'Проверить подсказки'}</button>:
           <p>Предпросмотр доступен для одного поддерживаемого вопроса на странице.</p>}
-        {hoverBuild&&page.items.length===1&&['Несколько вариантов','Сопоставление'].includes(page.items[0].label)&&<>
-          <button className="main dark" disabled={busy} onClick={()=>void send('hover')}>Навести через Chrome</button>
-          <p>Chrome временно подключит отладчик к этой вкладке. Закрой DevTools, оставь курсор на панели и дождись предпросмотра. Страница может прокрутиться.</p>
-        </>}
         {page.preview&&<section aria-live="polite">
           <h2>Предпросмотр <small>{page.preview.trace.menus} меню</small></h2>
           {page.preview.rows.map((row,i)=><div className="hint" key={i}>{row}</div>)}

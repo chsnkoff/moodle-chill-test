@@ -47,14 +47,13 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
     reply(handle('scan'))
     return
   }
-  const native=msg==='hover'&&chrome.runtime.getManifest().permissions?.includes('debugger')
-  if((msg==='preview'||native)&&!checking&&list.length===1){
+  if(msg==='preview'&&!checking&&list.length===1){
     guided?.stop()
     guided=undefined
     checking=true
     result=undefined
     ticket=undefined
-    inspect(document,list[0],native?(op,x,y)=>chrome.runtime.sendMessage({channel:'chill-hover',op,x,y}):undefined).then(data=>{
+    inspect(document,list[0]).then(data=>{
       result=data
       if(data.apply)ticket=crypto.randomUUID()
     }).catch(()=>{

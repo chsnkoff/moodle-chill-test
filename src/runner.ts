@@ -97,7 +97,7 @@ async function answer(doc:Document,url:URL,grant:Grant,ask:Ask){
     const fields=q.controls as Control[]
     const answered=()=>q.type==='match'||q.type==='ddmatch'?fields.length>0&&fields.every(filled):fields.some(filled)
     if(answered())continue
-    // Never open a popup or use the debugger for checkboxes and matching.
+    // Never open a popup for checkboxes and matching.
     const simple=q.supported&&list.length===1&&['radio','text'].includes(fields[0]?.type)
     if(simple){
       let data=await inspect(doc,q)

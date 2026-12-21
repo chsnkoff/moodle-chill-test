@@ -125,36 +125,6 @@ test('manual hover maps reversed menus, ignores brief visits and leaves answers 
     assert.deepEqual(q.controls.map(c=>c.checked),[false,true])
   }finally{progress.stop()}
 })
-test('browser hover confirms the actual icon even with reordered menus and always ends',async()=>{
-  const {doc,q,menu,roots}=setup('multichoice','<div><input type="checkbox"></div>'.repeat(2))
-  menu([['true',69]])(q.controls[1].parentElement)
-  menu([['false',67]])(q.controls[0].parentElement)
-  let current=-1
-  const spans=q.controls.map((field,i)=>{
-    const span=roots.get(field.parentElement).querySelector('span')
-    span.matches=sel=>sel===':hover'&&current===i
-    span.querySelector('svg').getBoundingClientRect=()=>({left:110,top:150+i*40,width:20,height:20})
-    return span
-  })
-  const ops=[]
-  const move=async(op,x,y)=>{
-    ops.push(op)
-    if(op==='move'){
-      if(current>=0)spans[current].onmouseout()
-      current=x===2?-1:(y-160)/40
-      if(current>=0)spans[current].onmouseover()
-    }
-    return 'ok'
-  }
-  const result=await inspect(doc,q,move)
-  assert.deepEqual(result.preview.trace.links,[2,1])
-  assert.equal(ops.at(-1),'end')
-  assert.equal(result.preview.ready,true)
-  assert.ok(q.controls.every(c=>!c.checked))
-  const failed=await inspect(doc,q,async(op,x,y)=>x===120?'inactive':move(op,x,y))
-  assert.equal(failed.apply,undefined)
-  assert.equal(ops.at(-1),'end')
-})
 if(process.env.CHILL_FIXTURES){
   test('replay recommendation paths from the original and follow-up recordings',()=>{
     const dir=process.env.CHILL_FIXTURES

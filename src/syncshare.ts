@@ -154,45 +154,8 @@ function empty(q:Question){
     return c.type==='text'?c.value==='':!(c as HTMLInputElement).checked
   })
 }
-type Move=(op:'begin'|'move'|'end',x?:number,y?:number)=>Promise<string>
 
-async function nativeProbe(icon:Element,all:Element[],move:Move,log:string[]){
-  const view=icon.ownerDocument.defaultView!
-  const fail=(reason:string)=>{log.push('chrome:'+reason);return null}
-  const away=await move('move',2,2)
-  if(away!=='ok')return fail(away)
-  for(let n=0;n<30 && opened(all).length;n++)await wait(50)
-  if(opened(all).length)return fail('already-open')
-  let r=icon.getBoundingClientRect()
-  if(r.top<90||r.bottom>view.innerHeight-30||r.left<0||r.right>view.innerWidth){
-    icon.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})
-    await wait(180)
-    r=icon.getBoundingClientRect()
-  }
-  const x=r.left+r.width/2,y=r.top+r.height/2
-  if(!icon.isConnected||!r.width||!r.height||x<0||y<0||x>=view.innerWidth||y>=view.innerHeight)return fail('outside')
-  if(opened(all).length)return fail('interference')
-  const span=icon.parentElement!
-  const response=await move('move',x,y)
-  if(response!=='ok')return fail(response)
-  let last:Element|undefined
-  let stable=0,hit=false
-  for(let n=0;n<32;n++){
-    await wait(50)
-    const over=span.matches(':hover')||icon.matches(':hover')
-    if(over)hit=true
-    const shown=opened(all)
-    if(!over||shown.length!==1){last=undefined;stable=0;continue}
-    if(last!==shown[0]){last=shown[0];stable=0}
-    if(++stable>=4){
-      log.push('chrome:ok')
-      return last
-    }
-  }
-  return fail(hit?'timeout':'miss')
-}
-
-export async function inspect(doc:Document,q:Question,move?:Move){
+export async function inspect(doc:Document,q:Question){
   const root=shadow(doc.body)
   const all=root?menus(root):[]
   const targets=q.supported?icons(q):[]
@@ -206,25 +169,11 @@ export async function inspect(doc:Document,q:Question,move?:Move){
   if(!targets.every((icon):icon is Element=>!!icon))return failed('icon','Не найден однозначный значок для каждого поля.')
   if(all.length!==targets.length)return failed('count','Число меню не совпадает с числом полей. Дождись загрузки и повтори проверку.')
   const linked:Element[]=[]
-  const native=all.length>1?move:undefined
-  if(native){
-    const status=await native('begin')
-    trace.probes!.push('begin:'+status)
-    if(status!=='ok')return failed('binding','Не удалось подключиться к активной вкладке. Закрой DevTools или используй ручное сопоставление.')
-  }
-  try{
-    for(const icon of targets){
-      const menu=all.length===1?all[0]:native?
-        await nativeProbe(icon,all,native,trace.probes!):await probe(icon,all,trace.probes!)
-      trace.links.push(menu?all.indexOf(menu)+1:0)
-      if(!menu||linked.includes(menu))return failed('binding','Не удалось однозначно связать поле №'+trace.links.length+' с меню. Можно сопоставить значки вручную.')
-      linked.push(menu)
-    }
-  }finally{
-    if(native){
-      await native('move',2,2).catch(()=>{})
-      await native('end').catch(()=>{})
-    }
+  for(const icon of targets){
+    const menu=all.length===1?all[0]:await probe(icon,all,trace.probes!)
+    trace.links.push(menu?all.indexOf(menu)+1:0)
+    if(!menu||linked.includes(menu))return failed('binding','Не удалось однозначно связать поле №'+trace.links.length+' с меню. Можно сопоставить значки вручную.')
+    linked.push(menu)
   }
   return prepared(q,linked,trace)
 }
