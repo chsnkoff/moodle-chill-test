@@ -1,9 +1,19 @@
-export const origin = 'https://online.mospolytech.ru'
+export function quizBase(page: URL) {
+  if (page.protocol !== 'https:' || page.username || page.password) return
+  if (page.pathname.endsWith('/grade/report/user/index.php'))
+    return new URL('../../../mod/quiz/', page).href
+  if (/\/mod\/quiz\/(view|attempt|summary|review)\.php$/.test(page.pathname))
+    return new URL('.', page).href
+}
 export function grades(doc: Document) {
+  const base = quizBase(new URL(doc.URL))
+  if (!base) return []
   const found = new Map<string,{id:string,title:string,grade:string,graded:boolean}>()
-  for (const link of doc.querySelectorAll<HTMLAnchorElement>('a.gradeitemheader[href]')) {
-    const url = new URL(link.getAttribute('href')!, origin)
-    if (url.origin !== origin || !/^\/mod\/quiz\/(grade|view)\.php$/.test(url.pathname)) continue
+  for (const link of doc.querySelectorAll<HTMLAnchorElement>('a.gradeitemheader[href], table.user-grade tr th a[href], .column-itemname a[href]')) {
+    let url: URL
+    try { url = new URL(link.href) } catch { continue }
+    const path = url.origin + url.pathname
+    if (url.username || url.password || (path !== base+'grade.php' && path !== base+'view.php')) continue
     const id = url.searchParams.get('id')
     if (!id || !/^\d+$/.test(id) || found.has(id)) continue
     const grade = link.closest('tr')?.querySelector('.column-grade')?.textContent?.trim() || ''

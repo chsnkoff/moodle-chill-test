@@ -18,7 +18,7 @@ function save(report:Report,trace?:unknown){
 }
 
 function Grades({page}:{page:Extract<Page,{kind:'grades'}>}){
-  const key='selection:'+page.course
+  const key='selection:'+page.base+':'+page.course
   const [picked,setPicked]=useState<Set<string>|null>(null)
   const [query,search]=useState('')
   const [filter,setFilter]=useState('all')
@@ -76,7 +76,7 @@ function Grades({page}:{page:Extract<Page,{kind:'grades'}>}){
       <button className="main" disabled={!picked?.size||starting} onClick={async()=>{
         start(true)
         const items=page.items.filter(q=>picked?.has(q.id)).map(({id,title})=>({id,title}))
-        try{await control('start',{items,mode,auto})}catch(e){setNotice((e as Error).message)}finally{start(false)}
+        try{await control('start',{base:page.base,items,mode,auto})}catch(e){setNotice((e as Error).message)}finally{start(false)}
       }}>Начать решение · {picked?.size||0}</button>
       <p>{notice||(error?'Не удалось сохранить настройки.':'Запуск расходует попытки. Полностью заполненные тесты отправляются автоматически.')}</p>
     </footer>
@@ -84,7 +84,6 @@ function Grades({page}:{page:Extract<Page,{kind:'grades'}>}){
 }
 
 function App(){
-  const hoverBuild=chrome.runtime.getManifest?.().permissions?.includes('debugger')
   const [page,show]=useState<Page>({kind:'other'})
   const [error,warn]=useState('')
   const [busy,lock]=useState(false)
@@ -125,13 +124,13 @@ function App(){
     return ()=>clearTimeout(timer)
   },[page,busy])
   return <>
-    <header><span className="brand"><Snowflake size={22}/>Chill Test</span><strong>0.5 · {hoverBuild?'Hover':'Тесты'}</strong><button disabled={busy} title="Обновить" aria-label="Обновить" onClick={()=>void send()}><RefreshCw size={17}/></button></header>
+    <header><span className="brand"><Snowflake size={22}/>Chill Test</span><strong>0.5 · Тесты</strong><button disabled={busy} title="Обновить" aria-label="Обновить" onClick={()=>void send()}><RefreshCw size={17}/></button></header>
     <main><Queue>
     {error&&<p role="alert">{error}</p>}
-    {page.kind==='grades' && <Grades page={page} key={page.course+':'+page.items.map(q=>q.id).join(',')}/>}
+    {page.kind==='grades' && <Grades page={page} key={page.base+':'+page.course+':'+page.items.map(q=>q.id).join(',')}/>}
     {page.kind==='other' && <>
       <h1>Открой Moodle</h1>
-      <p>Панель работает на двух страницах online.mospolytech.ru. Если вкладка уже была открыта при установке, обнови её.</p>
+      <p>Панель работает на страницах оценок и попыток Moodle по HTTPS. Если вкладка уже была открыта при установке, обнови её.</p>
       <section><h2>Оценки <ChevronRight size={16}/></h2><p>Список тестов, выбор и настройки.</p></section>
       <section><h2>Вопрос теста <ChevronRight size={16}/></h2><p>Запись меню рекомендаций SyncShare.</p></section>
     </>}
@@ -143,10 +142,6 @@ function App(){
         {page.items.length===1&&page.items[0].supported?
           <button className="main" disabled={busy} onClick={()=>void send('preview')}><Search size={16}/>{busy?'Проверка…':'Проверить подсказки'}</button>:
           <p>Предпросмотр доступен для одного поддерживаемого вопроса на странице.</p>}
-        {hoverBuild&&page.items.length===1&&['Несколько вариантов','Сопоставление'].includes(page.items[0].label)&&<>
-          <button className="main dark" disabled={busy} onClick={()=>void send('hover')}>Навести через Chrome</button>
-          <p>Chrome временно подключит отладчик к этой вкладке. Закрой DevTools, оставь курсор на панели и дождись предпросмотра. Страница может прокрутиться.</p>
-        </>}
         {page.preview&&<section aria-live="polite">
           <h2>Предпросмотр <small>{page.preview.trace.menus} меню</small></h2>
           {page.preview.rows.map((row,i)=><div className="hint" key={i}>{row}</div>)}

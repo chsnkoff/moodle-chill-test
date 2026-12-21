@@ -1,4 +1,4 @@
-import {origin,questions,type Question} from './moodle.ts'
+import {quizBase,questions,type Question} from './moodle.ts'
 import {inspect} from './syncshare.ts'
 
 export type Mode='stop'|'skip'|'random'
@@ -40,7 +40,8 @@ export function randomize(q:Question){
 function button(form:HTMLFormElement|null,path:string){
   if(!form||form.method.toLowerCase()!=='post')return
   const url=new URL(form.action)
-  if(url.origin!==origin||url.pathname!=='/mod/quiz/'+path+'.php')return
+  const base=quizBase(new URL(form.ownerDocument.URL))
+  if(!base||url.username||url.password||url.origin+url.pathname!==base+path+'.php')return
   const b=form.querySelector<HTMLElement>('[type=submit]:not(:disabled)')
   return b||undefined
 }
@@ -96,7 +97,7 @@ async function answer(doc:Document,url:URL,grant:Grant,ask:Ask){
     const fields=q.controls as Control[]
     const answered=()=>q.type==='match'||q.type==='ddmatch'?fields.length>0&&fields.every(filled):fields.some(filled)
     if(answered())continue
-    // Never open a popup or use the debugger for checkboxes and matching.
+    // Never open a popup for checkboxes and matching.
     const simple=q.supported&&list.length===1&&['radio','text'].includes(fields[0]?.type)
     if(simple){
       let data=await inspect(doc,q)
@@ -120,7 +121,7 @@ async function answer(doc:Document,url:URL,grant:Grant,ask:Ask){
 export async function drive(doc:Document,url:URL,grant:Grant,ask:Ask){
   const page=url.pathname.split('/').pop()
   if(page==='view.php'){
-    const form=doc.querySelector<HTMLFormElement>('form[action*="/mod/quiz/startattempt.php"]')
+    const form=doc.querySelector<HTMLFormElement>('form[action*="startattempt.php"]')
     const start=button(form,'startattempt')
     if(!start){
       if(doc.querySelector('.quizattempt,.quizinfo,.quizattemptsummary,.quizattemptcounts,.quizattempts,[data-region="quiz-attempt-summary"]'))
@@ -148,7 +149,7 @@ export async function drive(doc:Document,url:URL,grant:Grant,ask:Ask){
 }
 
 export function startRunner(){
-  if(location.origin!==origin||!/^\/mod\/quiz\/(view|attempt|summary|review)\.php$/.test(location.pathname))return
+  if(location.protocol!=='https:'||!/\/mod\/quiz\/(view|attempt|summary|review)\.php$/.test(location.pathname))return
   const send=<T=boolean>(op:string,data:object={})=>chrome.runtime.sendMessage<T>({channel:'chill-run',op,...data})
   let generation=0
   async function run(){

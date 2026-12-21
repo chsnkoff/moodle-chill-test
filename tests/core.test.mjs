@@ -8,7 +8,7 @@ import {join} from 'node:path'
 
 test('grades filter, duplicate links, zero score and missing grade',()=>{
   const row=(url,grade)=>'<tr><th><a class="gradeitemheader" href="'+url+'"> Example </a></th><td class="column-grade">'+grade+'</td></tr>'
-  const doc=new JSDOM('<table>'+row('/mod/quiz/grade.php?id=23&userid=34','-')+row('/mod/quiz/view.php?id=23','-')+row('/mod/quiz/view.php?id=25','0')+row('/mod/assign/view.php?id=2','-')+row('https://invalid.local/mod/quiz/view.php?id=44','-')+'</table>').window.document
+  const doc=new JSDOM('<table>'+row('/mod/quiz/grade.php?id=23&userid=34','-')+row('/mod/quiz/view.php?id=23','-')+row('/mod/quiz/view.php?id=25','0')+row('/mod/assign/view.php?id=2','-')+row('https://invalid.local/mod/quiz/view.php?id=44','-')+'</table>',{url:'https://example.edu/grade/report/user/index.php'}).window.document
   assert.deepEqual(grades(doc).map(x=>[x.id,x.graded]),[['23',false],['25',true]])
 })
 test('drag and drop is excluded even when it contains a select',()=>{
@@ -55,7 +55,7 @@ if(process.env.CHILL_FIXTURES){
     }
     const docs=name=>JSON.parse(read('online.mospolytech.ru-'+name+'.har')).log.entries.filter(e=>e._resourceType==='document')
     const html=e=>e.response.content.encoding==='base64'?Buffer.from(e.response.content.text,'base64').toString():e.response.content.text
-    const {window}=new JSDOM(html(docs('scoresPage')[0]))
+    const {window}=new JSDOM(html(docs('scoresPage')[0]),{url:docs('scoresPage')[0].request.url})
     assert.equal(grades(window.document).length,190)
     window.close()
     const attempts=docs('testPage_full').filter(e=>new URL(e.request.url).pathname==='/mod/quiz/attempt.php')

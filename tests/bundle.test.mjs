@@ -14,8 +14,10 @@ async function until(check){
 test('built panel and content script communicate through a simulated Chrome API',async()=>{
   const html=read('index.html')
   const manifest=JSON.parse(read('manifest.json'))
+  assert.deepEqual(manifest.permissions,['sidePanel','storage','alarms'])
+  assert.equal(manifest.background.service_worker,'worker.js')
   const {window}=new JSDOM(html,{runScripts:'outside-only',pretendToBeVisual:true})
-  const site=new JSDOM('<table><tr><th><a class="gradeitemheader" href="/mod/quiz/grade.php?id=2">Example</a></th><td class="column-grade">-</td></tr></table>',{url:'https://online.mospolytech.ru/grade/report/user/index.php?id=1',runScripts:'outside-only'})
+  const site=new JSDOM('<table><tr><th><a class="gradeitemheader" href="../../../mod/quiz/grade.php?id=2">Example</a></th><td class="column-grade">-</td></tr></table>',{url:'https://school.example/moodle/grade/report/user/index.php?id=1',runScripts:'outside-only'})
   let listener,activate
   const store={}
   const chrome=window.chrome=site.window.chrome={
@@ -32,10 +34,10 @@ test('built panel and content script communicate through a simulated Chrome API'
     assert.match(doc.body.textContent,/Example/)
     assert.equal(doc.querySelector('.list input').checked,true)
     doc.querySelector('.list input').click()
-    await until(()=>store['selection:1']?.length===0)
-    assert.equal(store['selection:1'].length,0)
+    await until(()=>store['selection:https://school.example/moodle/mod/quiz/:1']?.length===0)
+    assert.equal(store['selection:https://school.example/moodle/mod/quiz/:1'].length,0)
     doc.querySelector('.list input').click()
-    await until(()=>store['selection:1']?.length===1)
+    await until(()=>store['selection:https://school.example/moodle/mod/quiz/:1']?.length===1)
     doc.querySelector('.modes button:last-child').click()
     await until(()=>store.mode==='random')
     let launch
@@ -45,7 +47,7 @@ test('built panel and content script communicate through a simulated Chrome API'
     assert.equal(launch.mode,'random')
     assert.equal(launch.auto,false)
     assert.equal(launch.items[0].id,'2')
-    site.reconfigure({url:'https://online.mospolytech.ru/mod/quiz/attempt.php'})
+    site.reconfigure({url:'https://school.example/moodle/mod/quiz/attempt.php'})
     site.window.document.body.innerHTML='<div class="que shortanswer"><div class="ablock"><input type="text"></div></div>'
     activate()
     await until(()=>doc.querySelector('.record'))

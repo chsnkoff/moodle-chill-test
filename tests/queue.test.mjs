@@ -30,7 +30,20 @@ function queue(){
   }
   return {control,visit,store,local,opened,hooks}
 }
-const start={mode:'stop',auto:false,items:[{id:'12',title:'A'},{id:'13',title:'B'}]}
+const start={base,mode:'stop',auto:false,items:[{id:'12',title:'A'},{id:'13',title:'B'}]}
+test('queue stays on the selected Moodle installation',async()=>{
+  const {control,visit,opened}=queue()
+  const nested='https://example.edu:8443/campus/moodle/mod/quiz/'
+  for(const bad of ['http://example.edu/mod/quiz/',nested+'?x',undefined]){
+    assert.ok((await control('start',{...start,base:bad})).error)
+  }
+  await control('start',{...start,base:nested})
+  assert.equal(opened[0],nested+'view.php?id=12')
+  for(const other of [base,nested.replace('/campus',''),nested+'extra/']){
+    assert.equal((await visit(other+'view.php?id=12')).grant,false)
+  }
+  assert.ok((await visit(opened[0])).grant.lease)
+})
 test('worker protects unrelated tabs, pauses, stale documents, duplicate submission and review',async()=>{
   const {control,visit,store,opened,local}=queue()
   await control('start',start)

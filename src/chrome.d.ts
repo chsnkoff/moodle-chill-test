@@ -6,7 +6,6 @@ declare var chrome:{
   dom?:{openOrClosedShadowRoot(el:Element):ShadowRoot|null}
   runtime:{
     onMessage:ChromeEvent<(msg:unknown,sender:{id?:string},reply:(data:unknown)=>void)=>void>,id:string
-    getManifest():{permissions?:string[]}
     sendMessage<T=string>(msg:unknown):Promise<T>
   }
   tabs:{

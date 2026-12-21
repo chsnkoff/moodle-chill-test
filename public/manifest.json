@@ -9,7 +9,18 @@
  "background":{"service_worker":"worker.js"},
  "side_panel":{"default_path":"index.html"},
  "content_scripts":[{
-   "matches":["https://online.mospolytech.ru/grade/report/user/index.php*","https://online.mospolytech.ru/mod/quiz/view.php*","https://online.mospolytech.ru/mod/quiz/attempt.php*","https://online.mospolytech.ru/mod/quiz/summary.php*","https://online.mospolytech.ru/mod/quiz/review.php*"],
+   "matches":[
+     "https://*/grade/report/user/index.php*",
+     "https://*/*/grade/report/user/index.php*",
+     "https://*/mod/quiz/view.php*",
+     "https://*/*/mod/quiz/view.php*",
+     "https://*/mod/quiz/attempt.php*",
+     "https://*/*/mod/quiz/attempt.php*",
+     "https://*/mod/quiz/summary.php*",
+     "https://*/*/mod/quiz/summary.php*",
+     "https://*/mod/quiz/review.php*",
+     "https://*/*/mod/quiz/review.php*"
+   ],
    "js":["content.js"], "run_at":"document_idle"
  }]
 }
