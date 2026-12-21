@@ -19,7 +19,7 @@ export function menus(root:ShadowRoot){
   }
   return found
 }
-export function winner(menu:Element):Hint|null{
+export function winner(menu:Element,shortAnswer=false):Hint|null{
   const header=children(menu,'li').find(li=>children(li,'span').some(s=>/^(рекомендации|recommendations)$/.test(norm(s.textContent))))
   const list=header&&children(header,'ul')[0]
   if(!list)return null
@@ -34,8 +34,14 @@ export function winner(menu:Element):Hint|null{
     hints.push({text,score})
   }
   hints.sort((a,b)=>b.score-a.score)
-  if(!hints.length||hints[0].score===hints[1]?.score)return null
-  return hints[0]
+  const best=hints[0]
+  if(!best)return null
+  // Stable sort keeps SyncShare's original spelling for case-only ties.
+  for(const hint of hints.slice(1)){
+    if(hint.score!==best.score)break
+    if(!shortAnswer||hint.text.toLowerCase()!==best.text.toLowerCase())return null
+  }
+  return best
 }
 function choiceLabel(field:Field){
   const row=field.parentElement
@@ -220,7 +226,7 @@ export async function inspect(doc:Document,q:Question){
 function prepared(q:Question,linked:Element[],trace:Trace){
   const doc=q.controls[0].ownerDocument
   function read(){
-    const hints=linked.map(winner)
+    const hints=linked.map(menu=>winner(menu,q.type==='shortanswer'))
     if(!hints.every((h):h is Hint=>!!h))return null
     return resolve(q,hints)
   }

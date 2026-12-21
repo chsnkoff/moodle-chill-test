@@ -61,6 +61,25 @@ test('short answer dispatches input and change, refuses ties',async()=>{
   assert.equal(q.controls[0].value,'dog')
   assert.deepEqual(events,['input','change'])
 })
+test('short answer keeps the first spelling when all top scores differ only in case',async()=>{
+  for(const first of ['tree','Tree']){
+    const {doc,q,menu,answer}=setup('shortanswer','<input type="text">')
+    menu([['other',90],[first,99],['TREE',99],['tree',99]])(answer)
+    const result=await inspect(doc,q)
+    assert.equal(result.apply?.(),true)
+    assert.equal(doc.querySelector('input').value,first)
+  }
+})
+test('a different third top answer still blocks filling, as do tied choice labels',async()=>{
+  for(const [type,html,values] of [
+    ['shortanswer','<input type="text">',['tree','Tree','trees']],
+    ['multichoice',choices(['tree','other']),['tree','Tree']]
+  ]){
+    const {doc,q,menu,answer}=setup(type,html)
+    menu(values.map(v=>[v,99]))(answer)
+    assert.equal((await inspect(doc,q)).apply,undefined)
+  }
+})
 test('reject invalid numbers, extra unit controls and unsupported Cloze widgets',async()=>{
   const {doc,q,menu,answer}=setup('numerical','<input type="number" min="0" max="10">')
   menu([['12',99]])(answer)

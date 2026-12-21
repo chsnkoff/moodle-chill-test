@@ -141,6 +141,16 @@ test('short answer waits for a unique recommendation without depending on icon m
   assert.deepEqual(events,['input','change'])
   assert.equal(a.clicks(),1)
 })
+test('queue in skip mode fills tree and Tree at 99% before navigation',async()=>{
+  const a=attempt('<div class="que shortanswer"><div class="ablock"><span class="answer"><input type="text" name="q1:3_answer"></span></div></div>')
+  const popup=clickMenus(a.doc)(a.doc.querySelector('.answer'),'tree')
+  popup.querySelector('li ul').innerHTML=['tree','Tree'].map(s=>'<li><span>'+s+'</span><div><span>99%</span></div></li>').join('')
+  let sent
+  a.doc.addEventListener('submit',e=>{sent=new a.doc.defaultView.FormData(e.target).get('q1:3_answer')})
+  await a.run('skip')
+  assert.equal(sent,'tree')
+  assert.equal(a.clicks(),1)
+})
 test('short answer with two menus must bind the field to its own icon',async()=>{
   const a=attempt('<div class="que shortanswer"><div class="ablock"><span><input type="text"></span></div></div><div id="other"></div>')
   const q=questions(a.doc)[0]

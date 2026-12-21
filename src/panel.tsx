@@ -124,7 +124,7 @@ function App(){
     return ()=>clearTimeout(timer)
   },[page,busy])
   return <>
-    <header><span className="brand"><Snowflake size={22}/>Chill Test</span><strong>0.5 · Тесты</strong><button disabled={busy} title="Обновить" aria-label="Обновить" onClick={()=>void send()}><RefreshCw size={17}/></button></header>
+    <header><span className="brand"><Snowflake size={22}/>Chill Test</span><strong>{chrome.runtime.getManifest().version} · Тесты</strong><button disabled={busy} title="Обновить" aria-label="Обновить" onClick={()=>void send()}><RefreshCw size={17}/></button></header>
     <main><Queue>
     {error&&<p role="alert">{error}</p>}
     {page.kind==='grades' && <Grades page={page} key={page.base+':'+page.course+':'+page.items.map(q=>q.id).join(',')}/>}

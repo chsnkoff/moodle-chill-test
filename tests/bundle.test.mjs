@@ -21,7 +21,7 @@ test('built panel and content script communicate through a simulated Chrome API'
   let listener,activate
   const store={}
   const chrome=window.chrome=site.window.chrome={
-    runtime:{id:'local',onMessage:{addListener:fn=>listener=fn}},
+    runtime:{id:'local',getManifest:()=>manifest,onMessage:{addListener:fn=>listener=fn}},
     tabs:{query:async()=>[{id:1}],sendMessage:async(id,msg)=>new Promise(resolve=>listener(msg,{id:'local'},resolve)),
       onActivated:{addListener:fn=>activate=fn},onUpdated:{addListener(){}}},
     storage:{local:{get:async()=>store,set:async x=>Object.assign(store,x)}}
@@ -32,6 +32,7 @@ test('built panel and content script communicate through a simulated Chrome API'
     const doc=window.document
     await until(()=>doc.querySelector('.list input')?.checked)
     assert.match(doc.body.textContent,/Example/)
+    assert.ok(doc.querySelector('header strong').textContent.includes(manifest.version))
     assert.equal(doc.querySelector('.list input').checked,true)
     doc.querySelector('.list input').click()
     await until(()=>store['selection:https://school.example/moodle/mod/quiz/:1']?.length===0)
