@@ -5,6 +5,7 @@ import {grades,questions} from '../src/moodle.ts'
 import {recorder,token} from '../src/diagnostics.ts'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {documents} from './har.mjs'
 
 test('grades filter, duplicate links, zero score and missing grade',()=>{
   const row=(url,grade)=>'<tr><th><a class="gradeitemheader" href="'+url+'"> Example </a></th><td class="column-grade">'+grade+'</td></tr>'
@@ -53,12 +54,12 @@ if(process.env.CHILL_FIXTURES){
       assert.deepEqual(questions(window.document).map(q=>[q.label,q.controls.length]),[[label,count]])
       window.close()
     }
-    const docs=name=>JSON.parse(read('online.mospolytech.ru-'+name+'.har')).log.entries.filter(e=>e._resourceType==='document')
     const html=e=>e.response.content.encoding==='base64'?Buffer.from(e.response.content.text,'base64').toString():e.response.content.text
-    const {window}=new JSDOM(html(docs('scoresPage')[0]),{url:docs('scoresPage')[0].request.url})
+    const [scores]=documents('scoresPage')
+    const {window}=new JSDOM(html(scores),{url:scores.request.url})
     assert.equal(grades(window.document).length,190)
     window.close()
-    const attempts=docs('testPage_full').filter(e=>new URL(e.request.url).pathname==='/mod/quiz/attempt.php')
+    const attempts=documents('testPage_full').filter(e=>new URL(e.request.url).pathname.endsWith('/mod/quiz/attempt.php'))
     assert.equal(attempts.length,10)
     for(const a of attempts){
       const {window}=new JSDOM(html(a))
