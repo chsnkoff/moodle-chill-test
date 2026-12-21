@@ -9,7 +9,7 @@ const delay=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 const text=(el?:Element|null)=>el?.textContent?.replace(/\s+/g,' ').trim()||''
 const choose=<T,>(items:T[])=>items[Math.floor(Math.random()*items.length)]
 const filled=(c:Control)=>c.localName==='select'?(c as HTMLSelectElement).selectedIndex>0:
-  c.type==='text'?!!c.value.trim():(c as HTMLInputElement).checked
+  c.type==='text'||c.type==='number'?!!c.value.trim():(c as HTMLInputElement).checked
 
 export function randomize(q:Question){
   const fields=q.controls as Control[]
@@ -24,7 +24,7 @@ export function randomize(q:Question){
     for(const c of selected.length?selected:[choose(fields)])c.click()
     return fields.some(filled)
   }
-  if(q.type==='match'&&fields.every(c=>c.localName==='select')){
+  if(fields.every(c=>c.localName==='select')){
     const todo=(fields as HTMLSelectElement[]).filter(c=>!filled(c)).map(c=>({
       c,options:[...c.options].filter(o=>o.index>0&&o.value!==''&&!o.matches(':disabled'))
     }))
@@ -88,6 +88,7 @@ async function answer(doc:Document,url:URL,grant:Grant,ask:Ask){
   const form=doc.querySelector<HTMLFormElement>('form#responseform')
   const go=form?.querySelector<HTMLElement>('[name=next][type=submit]:not(:disabled)')
   const list=questions(doc)
+  let waitUntil=0
   if(!go||!button(form,'processattempt')||field(form,'attempt')!==url.searchParams.get('attempt')||
      !list.length||doc.querySelector('.que.invalid'))return ask('pause','Проверь форму и сообщения Moodle.')
   for(const [i,q] of list.entries()){
@@ -95,15 +96,17 @@ async function answer(doc:Document,url:URL,grant:Grant,ask:Ask){
     const label='Вопрос '+num+' · '+q.label
     if(!await ask('progress',label))return
     const fields=q.controls as Control[]
-    const answered=()=>q.type==='match'||q.type==='ddmatch'?fields.length>0&&fields.every(filled):fields.some(filled)
+    const answered=()=>fields.length>0&&(fields.every(c=>c.type==='radio'||c.type==='checkbox')?fields.some(filled):fields.every(filled))
     if(answered())continue
-    // Never open a popup for checkboxes and matching.
-    const simple=q.supported&&list.length===1&&['radio','text'].includes(fields[0]?.type)
-    if(simple){
+    if(q.supported&&!fields.some(filled)){
       let data=await inspect(doc,q)
-      for(let n=0;n<24 && ['missing','icon','ambiguous'].includes(data.preview.trace.status);n++){
+      // SyncShare loads for the whole page. Share the initial wait across questions.
+      waitUntil ||= Date.now()+7200
+      while(Date.now()<waitUntil && (['missing','icon','count'].includes(data.preview.trace.status)||
+        data.preview.trace.status==='ambiguous'&&!data.preview.trace.probes?.length)){
         await delay(300)
-        if(n%4===0&&!await ask('check'))return
+        if(!await ask('check'))return
+        if(fields.some(filled))break
         data=await inspect(doc,q)
       }
       if(answered())continue

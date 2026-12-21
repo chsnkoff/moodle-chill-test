@@ -24,6 +24,15 @@ export function grades(doc: Document) {
 }
 
 export function inspectQuestion(el: Element) {
+  for(const [type,label] of [['numerical','Числовой ответ'],['gapselect','Пропуски со списками'],['multianswer','Вложенные ответы'],['gapfill','Заполнение пропусков']]){
+    if(!el.classList.contains(type))continue
+    const controls=[...el.querySelectorAll<HTMLElement>('input,select,textarea')]
+      .filter(c=>c.closest('.qtext,.ablock,.formulation')&&!c.matches('[type=hidden],[type=submit],[type=button]'))
+    const supported=controls.length>0&&controls.every(c=>c.matches('select:not([multiple]),input[type=text],input[type=number],input:not([type])'))&&
+      (type!=='numerical'||controls.length===1&&controls[0].localName==='input')&&
+      (type!=='gapselect'||controls.every(c=>c.localName==='select'))
+    return {type,label,controls,supported}
+  }
   const selectors = [
     ['ddmatch','Перетаскивание','select'],
     ['match','Сопоставление','select'],

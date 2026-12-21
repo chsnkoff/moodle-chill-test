@@ -61,6 +61,23 @@ test('short answer dispatches input and change, refuses ties',async()=>{
   assert.equal(q.controls[0].value,'dog')
   assert.deepEqual(events,['input','change'])
 })
+test('reject invalid numbers, extra unit controls and unsupported Cloze widgets',async()=>{
+  const {doc,q,menu,answer}=setup('numerical','<input type="number" min="0" max="10">')
+  menu([['12',99]])(answer)
+  assert.equal((await inspect(doc,q)).apply,undefined)
+  assert.equal(q.controls[0].value,'')
+  answer.append(doc.createElement('select'))
+  assert.equal(questions(doc)[0].supported,false)
+  assert.equal(setup('multianswer','<input type="text"><textarea></textarea>').q.supported,false)
+})
+test('one ambiguous dropdown prevents filling the other Cloze fields',async()=>{
+  const {doc,q,menu}=setup('multianswer','<span><input type="text"></span><span><select><option>...</option><option>A</option><option>A</option></select></span>')
+  menu([['cat',95]])(q.controls[0].parentElement)
+  menu([['A',99]])(q.controls[1].parentElement)
+  assert.equal((await inspect(doc,q)).apply,undefined)
+  assert.equal(doc.querySelector('input').value,'')
+  assert.equal(doc.querySelector('select').selectedIndex,0)
+})
 test('reversed checkbox menus are paired using the icons, false stays unchecked',async()=>{
   const {doc,q,menu}=setup('multichoice','<div><input type="checkbox"></div>'.repeat(2))
   menu([['true',69]])(q.controls[1].parentElement)

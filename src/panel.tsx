@@ -51,7 +51,7 @@ function Grades({page}:{page:Extract<Page,{kind:'grades'}>}){
       setMode(k)
       chrome.storage.local.set({mode:k}).catch(()=>setError(true))
     }}>{modes[k]}</button>)}</div>
-    <p>{mode==='random'?'Случайный выбор из вариантов. Если выбрать не из чего, очередь остановится.':mode==='skip'?'Чекбоксы, списки и вопросы без подсказки останутся без ответа.':'На чекбоксах, списках и вопросах без подсказки очередь ждёт твоего ответа.'}</p>
+    <p>{mode==='random'?'Случайный выбор из вариантов. Если выбрать не из чего, очередь остановится.':mode==='skip'?'Если подсказок не хватит для всего вопроса, очередь пропустит его.':'Если подсказок не хватит для всего вопроса, очередь подождёт твоего ответа.'}</p>
     <label><input type="checkbox" disabled={!picked} checked={auto} onChange={e=>{
       setAuto(e.target.checked)
       chrome.storage.local.set({auto:e.target.checked}).catch(()=>setError(true))
@@ -136,7 +136,7 @@ function App(){
     </>}
     {page.kind==='attempt' && <>
       <h1>Рекомендации SyncShare</h1>
-      <p>{guiding?'Наводи курсор по очереди на значки SyncShare. Нажимать на них не нужно.':'При проверке оставь курсор на панели. Расширение попробует открыть меню каждого поля без изменения ответов.'}</p>
+      <p>{guiding?'Открывай меню значков SyncShare по очереди. Если наведения недостаточно, нажми на значок.':'При проверке оставь курсор на панели. Расширение попробует открыть меню каждого поля без изменения ответов.'}</p>
       {page.items.map((q,i)=><section key={i}><h2>{q.label}<small>{q.count}</small></h2><p>{q.supported?'Полей ответа на странице · '+q.count:'Автозаполнение не поддерживается'}</p></section>)}
       {!page.items.length?<p>Нет доступных блоков вопросов. Обнови данные панели.</p>:<>
         {page.items.length===1&&page.items[0].supported?

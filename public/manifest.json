@@ -2,7 +2,7 @@
  "manifest_version":3,
  "name":"Chill Test",
  "description":"Очередь тестов Moodle, заполнение по SyncShare и проверка результатов.",
- "version":"0.5.0",
+ "version":"0.6.0",
  "minimum_chrome_version":"120",
  "permissions":["sidePanel","storage","alarms"],
  "action":{"default_title":"Открыть Chill Test"},
